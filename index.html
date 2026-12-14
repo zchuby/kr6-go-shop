@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DECOTA — Go-магазин</title>
+  <style>
+    :root {
+      --bg: #ffffff; --bg-muted: #f6f6f8; --text: #1f2023; --muted: #6b6f76;
+      --border: #e3e5e9; --surface: #ffffff; --accent: #862633; --accent-contrast: #fff;
+      --success: #0d6b25; --danger: #9a001b; --warning: #a4640a;
+      --shadow: 0 8px 24px rgba(23,24,28,.12); --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+           line-height: 1.55; color: var(--text); background: var(--bg); }
+    a { color: var(--accent); }
+    button { font: inherit; }
+
+    /* Шапка */
+    .header { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); }
+    .header__inner { max-width: 1160px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 20px; }
+    .logo { font-weight: 800; font-size: 22px; letter-spacing: .08em; color: var(--accent); text-decoration: none; }
+    .header__spacer { flex: 1; }
+    .hbtn { position: relative; min-width: 40px; height: 40px; padding: 0 12px; border: 1px solid var(--border);
+            border-radius: 20px; background: var(--surface); cursor: pointer; font-size: 16px; }
+    .hbtn:hover { border-color: var(--accent); }
+    .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; padding: 1px 5px; border-radius: 9px;
+             background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; text-align: center; }
+    .user { font-weight: 600; font-size: 14px; }
+
+    .page { max-width: 1160px; margin: 0 auto; padding: 26px 20px 60px; }
+    .lead { color: var(--muted); }
+
+    /* Каталог */
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 18px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 560px) { .grid { grid-template-columns: minmax(0,1fr); } }
+    .card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border);
+            border-radius: var(--radius); background: var(--surface);
+            transition: transform .3s cubic-bezier(.22,.61,.36,1), box-shadow .3s, border-color .3s; }
+    .card:hover { transform: translateY(-8px) scale(1.02); border-color: var(--accent); box-shadow: var(--shadow); }
+    .card img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 7px; }
+    .card h3 { margin: 0; font-size: 16px; }
+    .card .cat { margin: 0; color: var(--muted); font-size: 13px; }
+    .card .price { margin: 0; font-weight: 700; color: var(--accent); }
+    .sizes { display: flex; gap: 6px; flex-wrap: wrap; }
+    .size { padding: 4px 10px; border: 1px solid var(--border); border-radius: 14px; cursor: pointer; font-size: 13px; }
+    .size.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .btn { display: inline-block; padding: 10px 18px; border: 1px solid var(--accent); border-radius: 7px;
+           background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn:hover { opacity: .9; }
+    .btn--ghost { background: transparent; color: var(--accent); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; }
+    .field input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; font: inherit; }
+    .field input:focus { outline: none; border-color: var(--accent); }
+
+    /* Модалки */
+    .overlay { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5); display: flex;
+               align-items: center; justify-content: center; padding: 20px; }
+    .modal { width: min(96vw, 560px); max-height: 88vh; overflow: auto; background: var(--bg);
+             border-radius: var(--radius); padding: 22px; }
+    .modal h2 { margin-top: 0; }
+    .error { color: var(--danger); font-size: 14px; min-height: 20px; }
+
+    /* Корзина */
+    .cart-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .cart-row img { width: 52px; height: 68px; object-fit: cover; border-radius: 5px; }
+    .cart-row .info { flex: 1; }
+    .cart-row .t { font-weight: 600; font-size: 14px; }
+    .cart-row .s { color: var(--muted); font-size: 13px; }
+    .qty { display: flex; align-items: center; gap: 8px; }
+    .qty button { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; }
+    .total { display: flex; justify-content: space-between; font-size: 17px; font-weight: 700; padding: 12px 0; }
+    .discount { color: var(--success); }
+
+    /* Оплата */
+    .pay { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--border);
+           border-radius: var(--radius); margin-bottom: 10px; cursor: pointer; }
+    .pay.active { border-color: var(--accent); background: #f7eef0; }
+    .pay b { display: block; }
+    .pay span { color: var(--muted); font-size: 13px; }
+
+    /* Центр уведомлений */
+    .notif-panel { position: absolute; right: 0; top: 48px; width: min(92vw, 360px); max-height: 60vh; overflow: auto;
+                   background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+                   box-shadow: var(--shadow); padding: 8px; z-index: 60; }
+    .notif { display: flex; gap: 10px; padding: 10px; border-radius: 7px; }
+    .notif:hover { background: var(--bg-muted); }
+    .notif .dot { width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; flex: none; }
+    .notif b { display: block; font-size: 14px; }
+    .notif p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .notif time { font-size: 11px; color: var(--muted); }
+
+    /* Тосты */
+    .toasts { position: fixed; top: 16px; right: 16px; z-index: 100; display: flex; flex-direction: column;
+              gap: 10px; width: min(90vw, 340px); pointer-events: none; }
+    .toast { padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--muted);
+             border-radius: 7px; box-shadow: var(--shadow); font-size: 14px;
+             animation: tin .25s ease; }
+    .toast b { display: block; }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.warning { border-left-color: var(--warning); }
+    .toast.info { border-left-color: var(--accent); }
+    @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; } }
+
+    .orders li { padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
+    .muted { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header__inner">
+      <a class="logo" href="/">DECOTA</a>
+      <span class="muted" style="font-size:13px">Go-магазин · КР-6</span>
+      <div class="header__spacer"></div>
+      <span class="user" id="user"></span>
+      <button class="hbtn" id="btnOrders" title="Заказы" aria-label="Мои заказы">🧾</button>
+      <button class="hbtn" id="btnCart" title="Корзина" aria-label="Корзина">🛒 <span class="badge" id="cartBadge" hidden></span></button>
+      <div style="position:relative">
+        <button class="hbtn" id="btnBell" title="Уведомления" aria-label="Уведомления">🔔 <span class="badge" id="bellBadge" hidden></span></button>
+        <div class="notif-panel" id="notifPanel" hidden></div>
+      </div>
+      <button class="hbtn" id="btnAuth" title="Войти">Войти</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <h1>Каталог</h1>
+    <p class="lead">Логин-пароль, полноценная корзина, 4 способа оплаты и живые уведомления — всё на Go, без единой внешней библиотеки.</p>
+    <div class="grid" id="grid"></div>
+    <section id="ordersSection" hidden>
+      <h2>Мои заказы</h2>
+      <ul class="orders" id="ordersList"></ul>
+    </section>
+  </main>
+
+  <div class="toasts" id="toasts"></div>
+  <div id="modalRoot"></div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const fmt = (v) => v.toLocaleString('ru-RU') + ' ₽';
+    let products = [];
+    let cart = { items: [], total: 0, discount: 0, promo: '' };
+
+    // ---------- API ----------
+    async function api(path, body, method) {
+      const res = await fetch(path, {
+        method: method || (body ? 'POST' : 'GET'),
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'ошибка сервера');
+      return data;
+    }
+
+    // ---------- Уведомления ----------
+    function toast(n) {
+      const el = document.createElement('div');
+      el.className = 'toast ' + n.type;
+      el.innerHTML = '<b>' + esc(n.title) + '</b>' + esc(n.text);
+      $('#toasts').append(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    function renderNotifs(list) {
+      const panel = $('#notifPanel');
+      const unread = list.filter(n => !n.read).length;
+      $('#bellBadge').hidden = unread === 0;
+      $('#bellBadge').textContent = unread;
+      panel.innerHTML = list.length
+        ? list.map(n => '<div class="notif"><span class="dot" style="background:' + dotColor(n.type) + '"></span><div><b>' + esc(n.title) + '</b><p>' + esc(n.text) + '</p><time>' + new Date(n.created).toLocaleString('ru-RU') + '</time></div></div>').join('')
+        : '<p class="muted" style="padding:10px">Пока пусто — добавьте товар в корзину.</p>';
+    }
+
+    function dotColor(type) {
+      return { success: 'var(--success)', error: 'var(--danger)', warning: 'var(--warning)', info: 'var(--accent)' }[type] || 'var(--muted)';
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    }
+
+    async function refreshNotifs() {
+      try { renderNotifs(await api('/api/notifications')); } catch (e) { /* не авторизован */ }
+    }
+
+    // Живой поток Server-Sent Events: уведомления прилетают без перезагрузки.
+    function subscribeEvents() {
+      if (window.eventSource) window.eventSource.close();
+      const es = new EventSource('/api/events');
+      es.addEventListener('notify', (ev) => {
+        const n = JSON.parse(ev.data);
+        toast(n);
+        refreshNotifs();
+        loadCart();
+      });
+      window.eventSource = es;
+    }
+
+    // ---------- Каталог ----------
+    async function loadProducts() {
+      products = await api('/api/products');
+      $('#grid').innerHTML = products.map((p, i) => `
+        <article class="card">
+          <img src="${p.image}" alt="${esc(p.title)} — фото товара DECOTA, категория ${esc(p.category)}">
+          <p class="cat">${esc(p.category)} · арт. ${esc(p.vendor)}</p>
+          <h3>${esc(p.title)}</h3>
+          <p class="price">${fmt(p.price)}${p.oldPrice ? ' <s class="muted">' + fmt(p.oldPrice) + '</s>' : ''}</p>
+          <div class="sizes" data-id="${p.id}">
+            ${p.sizes.map((s, j) => `<span class="size${j === 1 ? ' active' : ''}">${s}</span>`).join('')}
+          </div>
+          <button class="btn" onclick="addToCart(${p.id}, this)">В корзину</button>
+        </article>`).join('');
+      document.querySelectorAll('.sizes').forEach(box => {
+        box.addEventListener('click', (e) => {
+          if (!e.target.classList.contains('size')) return;
+          box.querySelectorAll('.size').forEach(s => s.classList.remove('active'));
+          e.target.classList.add('active');
+        });
+      });
+    }
+
+    window.addToCart = async function (id, btn) {
+      const size = btn.closest('.card').querySelector('.size.active').textContent;
+      try {
+        cart = await api('/api/cart/add', { id, size, qty: 1 });
+        updateCartBadge();
+      } catch (e) { openAuth(); }
+    };
+
+    // ---------- Корзина ----------
+    function updateCartBadge() {
+      const count = cart.items.reduce((s, i) => s + i.quantity, 0);
+      $('#cartBadge').hidden = count === 0;
+      $('#cartBadge').textContent = count;
+    }
+
+    async function loadCart() {
+      try { cart = await api('/api/cart'); updateCartBadge(); } catch (e) {}
+    }
+
+    window.setQty = async function (id, size, delta) {
+      const item = cart.items.find(i => i.id === id && i.size === size);
+      if (!item) return;
+      cart = await api('/api/cart/set', { id, size, qty: item.quantity + delta });
+      updateCartBadge();
+      renderCart();
+    };
+
+    window.removeItem = async function (id, size) {
+      cart = await api('/api/cart/remove', { id, size });
+      updateCartBadge();
+      renderCart();
+    };
+
+    window.applyPromo = async function () {
+      const code = $('#promoInput').value.trim().toUpperCase();
+      try { cart = await api('/api/cart/promo', { code }); renderCart(); }
+      catch (e) { $('#promoInput').value = ''; }
+    };
+
+    function renderCart() {
+      const rows = cart.items.map(i => `
+        <div class="cart-row">
+          <img src="${(products.find(p => p.id === i.id) || {}).image || ''}" alt="Миниатюра: ${esc(i.title)}">
+          <div class="info"><div class="t">${esc(i.title)}</div><div class="s">размер ${i.size} · ${fmt(i.price)}</div></div>
+          <div class="qty">
+            <button onclick="setQty(${i.id}, '${i.size}', -1)" aria-label="Минус одна штука">−</button>
+            <b>${i.quantity}</b>
+            <button onclick="setQty(${i.id}, '${i.size}', 1)" aria-label="Плюс одна штука">+</button>
+          </div>
+          <button class="btn btn--ghost" onclick="removeItem(${i.id}, '${i.size}')">Удалить</button>
+        </div>`).join('');
+      $('#cartBody').innerHTML = rows || '<p class="muted">Корзина пуста.</p>';
+      $('#cartTotalRow').innerHTML = cart.discount
+        ? `<span>Итого <span class="discount">(−${fmt(cart.discount)}, DECOTA10)</span></span><b>${fmt(cart.total)}</b>`
+        : `<span>Итого</span><b>${fmt(cart.total)}</b>`;
+      $('#checkoutBtn').disabled = cart.items.length === 0;
+    }
+
+    function openCart() {
+      openModal(`
+        <h2>Корзина</h2>
+        <div id="cartBody"></div>
+        <div style="display:flex;gap:8px;margin:14px 0">
+          <input id="promoInput" placeholder="Промокод (DECOTA10)" style="flex:1;padding:9px 12px;border:1px solid var(--border);border-radius:7px">
+          <button class="btn btn--ghost" onclick="applyPromo()">Применить</button>
+        </div>
+        <div class="total" id="cartTotalRow"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn btn--ghost" onclick="closeModal()">Закрыть</button>
+          <button class="btn" id="checkoutBtn" onclick="openCheckout()">Оформить заказ</button>
+        </div>`);
+      renderCart();
+    }
+
+    // ---------- Оформление и оплата ----------
+    async function openCheckout() {
+      const payments = await api('/api/payments');
+      openModal(`
+        <h2>Оформление заказа</h2>
+        <div class="field"><label>Имя и фамилия</label><input id="ordName" placeholder="Зоя Чубий"></div>
+        <div class="field"><label>Адрес доставки</label><input id="ordAddr" placeholder="ул. Кедрова, 1"></div>
+        <h3>Способ оплаты</h3>
+        <div id="pays">
+          ${payments.map((p, i) => `
+            <label class="pay${i === 0 ? ' active' : ''}">
+              <input type="radio" name="pay" value="${p.id}" ${i === 0 ? 'checked' : ''} style="margin-top:5px">
+              <div><b>${p.title}</b><span>${p.hint}</span></div>
+            </label>`).join('')}
+        </div>
+        <div class="error" id="ordErr"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn btn--ghost" onclick="openCart()">Назад</button>
+          <button class="btn" onclick="submitOrder()">Оплатить</button>
+        </div>`);
+      document.querySelectorAll('.pay').forEach(el => {
+        el.addEventListener('change', () => {
+          document.querySelectorAll('.pay').forEach(x => x.classList.remove('active'));
+          el.classList.add('active');
+        });
+      });
+    }
+
+    window.openCheckout = openCheckout;
+
+    window.submitOrder = async function () {
+      const payment = document.querySelector('input[name=pay]:checked').value;
+      try {
+        const order = await api('/api/order', {
+          payment,
+          address: $('#ordAddr').value,
+          customer: $('#ordName').value
+        });
+        closeModal();
+        cart = { items: [], total: 0, discount: 0, promo: '' };
+        updateCartBadge();
+        openModal(`
+          <h2>Заказ ${esc(order.number)} оформлен</h2>
+          <p>Статус: <b>${esc(order.status)}</b></p>
+          <p>К оплате: <b>${fmt(order.total)}</b> · позиций: ${order.items.length}</p>
+          <p class="muted">Уведомления об оплате и сборке придут в колокольчик (и тостами) — заказ «собирается» несколько секунд.</p>
+          <div style="text-align:right"><button class="btn" onclick="closeModal()">Отлично</button></div>`);
+      } catch (e) { $('#ordErr').textContent = e.message; }
+    };
+
+    // ---------- Заказы ----------
+    async function openOrders() {
+      try {
+        const orders = await api('/api/orders');
+        $('#ordersSection').hidden = false;
+        $('#ordersList').innerHTML = orders.length
+          ? orders.map(o => `<li><b>${esc(o.number)}</b> · ${fmt(o.total)} · ${esc(o.status)}<br><span class="muted">${o.items.map(i => esc(i.title + ' (' + i.size + ') ×' + i.quantity)).join(', ')}</span></li>`).join('')
+          : '<li class="muted">Заказов пока нет.</li>';
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      } catch (e) { openAuth(); }
+    }
+
+    // ---------- Авторизация ----------
+    function openAuth() {
+      openModal(`
+        <h2>Вход в DECOTA</h2>
+        <div class="field"><label>Логин</label><input id="authLogin" placeholder="zoya"></div>
+        <div class="field"><label>Пароль</label><input id="authPass" type="password" placeholder="минимум 4 символа"></div>
+        <div class="error" id="authErr"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn btn--ghost" id="btnDoRegister">Создать аккаунт</button>
+          <button class="btn" id="btnDoLogin">Войти</button>
+        </div>`);
+      $('#btnDoLogin').onclick = () => doAuth('/api/login');
+      $('#btnDoRegister').onclick = () => doAuth('/api/register');
+      $('#authPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAuth('/api/login'); });
+    }
+
+    async function doAuth(path) {
+      try {
+        const me = await api(path, { login: $('#authLogin').value.trim(), password: $('#authPass').value });
+        closeModal();
+        $('#user').textContent = me.login;
+        $('#btnAuth').textContent = 'Выйти';
+        subscribeEvents();
+        await Promise.all([refreshNotifs(), loadCart()]);
+      } catch (e) { $('#authErr').textContent = e.message; }
+    }
+
+    async function logout() {
+      await api('/api/logout', {});
+      window.eventSource && window.eventSource.close();
+      cart = { items: [], total: 0, discount: 0, promo: '' };
+      $('#user').textContent = '';
+      $('#btnAuth').textContent = 'Войти';
+      $('#notifPanel').hidden = true;
+      renderNotifs([]); updateCartBadge();
+      $('#ordersSection').hidden = true;
+    }
+
+    // ---------- Модалки ----------
+    function openModal(html) {
+      $('#modalRoot').innerHTML = '<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">' + html + '</div></div>';
+    }
+    window.closeModal = function () { $('#modalRoot').innerHTML = ''; };
+
+    // ---------- Шапка ----------
+    $('#btnCart').onclick = async () => { try { openCart(); } catch (e) { openAuth(); } };
+    $('#btnOrders').onclick = openOrders;
+    $('#btnAuth').onclick = () => ($('#btnAuth').textContent === 'Выйти' ? logout() : openAuth());
+    $('#btnBell').onclick = async (e) => {
+      e.stopPropagation();
+      const panel = $('#notifPanel');
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) {
+        await refreshNotifs();
+        api('/api/notifications/read', {}).then(renderNotifs).catch(() => {});
+      }
+    };
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#notifPanel') && !e.target.closest('#btnBell')) $('#notifPanel').hidden = true;
+    });
+
+    // ---------- Старт ----------
+    (async () => {
+      await loadProducts();
+      try {
+        const me = await api('/api/me');
+        $('#user').textContent = me.login;
+        $('#btnAuth').textContent = 'Выйти';
+        subscribeEvents();
+        await Promise.all([refreshNotifs(), loadCart()]);
+      } catch (e) { /* гость */ }
+    })();
+  </script>
+</body>
+</html>
